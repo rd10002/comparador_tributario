@@ -27,6 +27,7 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}select,inpu
 .status,.note{font-size:12px;color:var(--muted);margin-top:12px}.tag{display:inline-block;background:#e8eefc;color:#23489f;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:700;margin-left:8px}
 .tblwrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:normal;vertical-align:middle}td:nth-child(n+5){white-space:nowrap}th{background:#f8fafc;font-size:12px;color:var(--muted)}th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}.up{color:#b45309;font-weight:700}.down{color:var(--green);font-weight:700}
 .cenarios{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}.scn{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px 0}.scn .tag{margin:0}details{margin-top:12px}summary{cursor:pointer;font-weight:700;color:#23489f;font-size:13px}details .metric{font-size:12px}
+.top td{background:#d4f1de}.model.top{background:#e2f6e9;border-color:#7fc99b}.model.top h3{background:#bfe8cd;color:#14532d}
 .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}.tab{background:#e8eefc;color:#23489f}.tab.active{background:var(--blue);color:#fff}
 @media(max-width:720px){.compare{grid-template-columns:1fr}.selector{grid-template-columns:1fr}.panel{padding:16px}}
 </style></head>
@@ -120,7 +121,7 @@ label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}select,inpu
 <div id="tabTodas" hidden>
 <section class="panel">
 <h2>3. Resumo das possibilidades do Modelo Novo</h2>
-<p class="note" style="margin-top:0">O Modelo Novo é calculado em todas as combinações de: método de preço (manter a margem do atual ou retirar o PIS/COFINS embutido), custo (digitado ou sem PIS/COFINS da compra) e CBS/IBS na base do ICMS (sim ou não), com a premissa de IVA escolhida acima.</p>
+<p class="note" style="margin-top:0">O Modelo Novo é calculado em todas as combinações de: método de preço (manter a margem do atual ou retirar o PIS/COFINS embutido), custo (digitado ou sem PIS/COFINS da compra) e CBS/IBS na base do ICMS (sim ou não), com a premissa de IVA escolhida acima. Em verde claro: o(s) cenário(s) com maior % de contribuição.</p>
 <div class="tblwrap" id="resumo"></div>
 </section>
 <section class="panel">
@@ -219,6 +220,10 @@ function calcNovo(c,custoModo,incluirIcms,metodo,ivaModo){
  if(incluirIcms)steps.push([L('Base do ICMS acrescida do IVA'),'('+money(baseIvaCompra)+' + '+money(ivaCompra)+') ÷ '+fAj+' = '+money(costWithIva)]);
  steps.push([L(incluirIcms?'ICMS por dentro':'ICMS sobre o custo'),money(incluirIcms?costWithIva:costBaseNew)+' × '+pct(ic)+' = '+money(icmsBuyNew)]);
  steps.push([L('Custo capado'),money(costWithIva)+' − '+money(icmsBuyNew)+' − '+money(ivaCompra)+' = '+money(costCapNew)]);
+ const fot1=newPrice*(1-icmsRate)/(1-iv)-newPrice;
+ const fot2=st?newPrice*(1+mva)*(1-icmsRate)/(1-iv)-newPrice*(1+mva):0;
+ const pushST=()=>{if(st)steps.push([L('ICMS-ST'),money(newPrice)+' × (1 + '+pct(mva)+') × '+pct(icmsRate)+' − '+money(newIcmsSale)+' = '+money(newST)]);};
+ const pushFOT=()=>{let t;if(st)t='('+money(fot1)+' + '+money(fot2)+') × '+pct(fot)+' = '+money(newFot);else if(exempt)t='('+money(newPrice)+' ÷ (1 − 22,00%) × 22,00%) × '+pct(fot)+' = '+money(newFot);else t='('+money(newPrice)+' × (1 − '+pct(icmsRate)+') ÷ (1 − '+pct(iv)+') − '+money(newPrice)+') × '+pct(fot)+' = '+money(newFot);steps.push([L('FOT'),t]);};
  nPasso=0;steps.push(['#5.2 Venda','']);
  if(fora){
   steps.push([L('Preço de venda sugerido (sem IVA)'),money(newPrice)]);
@@ -230,7 +235,9 @@ function calcNovo(c,custoModo,incluirIcms,metodo,ivaModo){
   }else{
    steps.push([L('ICMS sobre o preço de venda'),money(newPrice)+' × '+pct(icmsRate)+' = '+money(newIcmsSale)]);
   }
+  pushST();
   steps.push([L('Preço final (nota) = líquido + IVA + ICMS'+(st?' + ST':'')),money(baseIva)+' + '+money(newTaxSale)+' + '+money(newIcmsSale)+(st?' + '+money(newST):'')+' = '+money(notaBase+(st?newST:0))]);
+  pushFOT();
   steps.push([L('Receita líquida ('+(st?'IVA e ST deduzidos':'IVA deduzido')+')'),money(notaBase+(st?newST:0))+' − '+money(newTaxSale)+(st?' − '+money(newST):'')+' = '+money(notaBase-newTaxSale)]);
   steps.push([L('Margem de contribuição (despesas sem IVA)'),money(notaBase-newTaxSale)+' − '+money(newIcmsSale)+' − '+money(costCapNew)+' − '+money(newCommission)+' − '+money(newFot)+' = '+money(newContribution)]);
  }else{
@@ -244,7 +251,9 @@ function calcNovo(c,custoModo,incluirIcms,metodo,ivaModo){
    steps.push([L('IVA'),money(baseIva)+' × '+pct(ivaEfetivo)+' = '+money(newTaxSale)]);
    steps.push([L('ICMS sobre o preço sem o IVA'),'('+money(newPrice)+' − '+money(newTaxSale)+') × '+pct(icmsRate)+' = '+money(newIcmsSale)]);
   }
+  pushST();
   steps.push([L('Prova: líquido + IVA + ICMS = preço de venda'),money(baseIva)+' + '+money(newTaxSale)+' + '+money(newIcmsSale)+' = '+money(baseIva+newTaxSale+newIcmsSale)]);
+  pushFOT();
   steps.push([L('Margem de contribuição'),money(newPrice)+' − '+money(costCapNew)+' − '+money(newCommission)+' − '+money(newIcmsSale)+' − '+money(newFot)+' − '+money(newTaxSale)+' = '+money(newContribution)]);
  }
  return {newPrice,newFinalPrice,newContributionPct,items,steps};
@@ -288,11 +297,14 @@ function calculate(){
  metodos.forEach(([m,ml])=>custos.forEach(([cm,cl])=>bases.forEach(([b,bl])=>{
   cenarios.push({ml,cl,bl,r:calcNovo(ctx,cm,b,m,ivaModo)});
  })));
+ const okPct=cenarios.filter(s=>!s.r.erro).map(s=>s.r.newContributionPct);
+ const maxPct=okPct.length?Math.max(...okPct):null;
+ const isTop=s=>!s.r.erro&&maxPct!==null&&Math.abs(s.r.newContributionPct-maxPct)<1e-6;
  // Resumo
  let linhas=`<tr><td><strong>Modelo Atual</strong></td><td>—</td><td>Custo digitado</td><td>—</td><td>${money(sale)}</td><td>—</td><td>${money(finalPrice)}</td><td>—</td><td>${pct(contributionPct)}</td></tr>`;
  cenarios.forEach((s,i)=>{
   if(s.r.erro){linhas+=`<tr><td>Cenário ${i+1}</td><td>${s.ml}</td><td>${s.cl}</td><td>${s.bl}</td><td colspan="5">Não foi possível calcular (verifique alíquotas e margem)</td></tr>`;return}
-  linhas+=`<tr><td>Cenário ${i+1}</td><td>${s.ml}</td><td>${s.cl}</td><td>${s.bl}</td><td>${money(s.r.newPrice)}</td><td>${variacao(s.r.newPrice,sale)}</td><td>${money(s.r.newFinalPrice)}</td><td>${variacao(s.r.newFinalPrice,finalPrice)}</td><td>${pct(s.r.newContributionPct)}</td></tr>`;
+  linhas+=`<tr${isTop(s)?' class="top"':''}><td>Cenário ${i+1}</td><td>${s.ml}</td><td>${s.cl}</td><td>${s.bl}</td><td>${money(s.r.newPrice)}</td><td>${variacao(s.r.newPrice,sale)}</td><td>${money(s.r.newFinalPrice)}</td><td>${variacao(s.r.newFinalPrice,finalPrice)}</td><td>${pct(s.r.newContributionPct)}</td></tr>`;
  });
  el('resumo').innerHTML=`<table><thead><tr><th>Modelo</th><th>Método de preço</th><th>Custo</th><th>Base do ICMS</th><th>Preço de venda</th><th>Var. venda</th><th>Preço final</th><th>Var. final</th><th>% contribuição</th></tr></thead><tbody>${linhas}</tbody></table>`;
  // Comparativo detalhado
@@ -300,7 +312,7 @@ function calculate(){
  cenarios.forEach((s,i)=>{
   const tags=`<div class="scn"><span class="tag">${s.ml}</span><span class="tag">${s.cl}</span><span class="tag">${s.bl}</span></div>`;
   if(s.r.erro){html+=`<div class="model new"><h3>Modelo Novo — Cenário ${i+1}</h3>${tags}<div class="rows"><p class="note">Não foi possível calcular o preço sugerido. Verifique alíquotas e margem.</p></div></div>`;return}
-  html+=`<div class="model new"><h3>Modelo Novo — Cenário ${i+1}</h3>${tags}<div class="rows">${show('novo',s.r.newPrice,s.r.items)}<div class="metric"><span>Variação do preço de venda</span><strong>${variacao(s.r.newPrice,sale)}</strong></div><div class="metric"><span>Variação do preço final</span><strong>${variacao(s.r.newFinalPrice,finalPrice)}</strong></div><details><summary>Memória de cálculo</summary>${stepRows(s.r.steps)}</details></div></div>`;
+  html+=`<div class="model new${isTop(s)?' top':''}"><h3>Modelo Novo — Cenário ${i+1}${isTop(s)?'<span class="tag">Maior % de contribuição</span>':''}</h3>${tags}<div class="rows">${show('novo',s.r.newPrice,s.r.items)}<div class="metric"><span>Variação do preço de venda</span><strong>${variacao(s.r.newPrice,sale)}</strong></div><div class="metric"><span>Variação do preço final</span><strong>${variacao(s.r.newFinalPrice,finalPrice)}</strong></div><details><summary>Memória de cálculo</summary>${stepRows(s.r.steps)}</details></div></div>`;
  });
  el('cenarios').innerHTML=html;
  // Aba "Com seletores": cenário escolhido
